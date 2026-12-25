@@ -1,0 +1,19 @@
+{
+  "manifest": 3,
+  "id": "cli",
+  "name": "Command Line",
+  "version": "0.12.0",
+  "official": true,
+  "capabilities": {
+    "programs": true
+  },
+  "contributes": {
+    "programs": [
+      {
+        "name": "anythinghq",
+        "path": "bin/anythinghq",
+        "claim": true
+      }
+    ]
+  }
+}

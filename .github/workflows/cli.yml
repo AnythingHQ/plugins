@@ -1,0 +1,58 @@
+name: CLI
+
+on:
+  pull_request:
+    paths:
+      - "plugins/cli/**"
+      - "go.mod"
+      - ".github/workflows/cli.yml"
+  push:
+    branches: [main]
+    tags: ["cli-v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: test -z "$(gofmt -l plugins/cli)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - name: Build every release file
+        run: plugins/cli/build.sh dist
+      - name: The tag matches the plugin version
+        if: startsWith(github.ref, 'refs/tags/cli-v')
+        run: |
+          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' plugins/cli/plugin.json | head -n 1)
+          test "cli-v$version" = "${GITHUB_REF_NAME}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-release-files
+          path: dist/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/cli-v')
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-release-files
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "The anythinghq command ${GITHUB_REF_NAME#cli-v}."
